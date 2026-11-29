@@ -13,6 +13,17 @@ def test_floor_of_trunk_heights():
     assert floor_of(4.4 + 0.3) == 3
 
 
+def test_floor_of_below_floor_1_is_floor_1():
+    assert floor_of(floor_z(1) - 0.6) == 1
+    assert floor_of(-5.0) == 1
+
+
+def test_floor_of_matches_camera():
+    from go2_world.camera import floor_of as camera_floor_of
+    for z in (-5.0, -0.6, 0.3, 2.5, 4.7, 9.0):
+        assert floor_of(z) == camera_floor_of(z)
+
+
 def test_yaw_of_quaternion():
     q = (math.cos(0.5 / 2), 0.0, 0.0, math.sin(0.5 / 2))
     assert abs(yaw_of(q) - 0.5) < 1e-9
