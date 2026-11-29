@@ -56,8 +56,8 @@ def add_puddles(scn, puddles):
 
 
 def floor_of(z):
-    """The storey a trunk height is on."""
-    return max(n for n in FLOORS if z >= floor_z(n) - 0.5)
+    """The storey a trunk height is on (floor 1 for anything below it)."""
+    return max([n for n in FLOORS if z >= floor_z(n) - 0.5] or [1])
 
 
 def yaw_of(quat):
