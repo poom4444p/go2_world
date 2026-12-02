@@ -129,6 +129,19 @@ def test_keeping_right_they_cross_over_after_turning_round():
     assert w.u < 0 and abs(w.y - 0.7) < 1e-9                         # back west, on the north side
 
 
+@pytest.mark.parametrize("dog_x, yaw", [(10.6, math.pi), (11.0, math.pi), (11.4, 0.0)])
+def test_crossing_over_after_turning_round_never_closes_on_the_dog(dog_x, yaw):
+    # A dog standing near a lane's end, on the side they cross over to:
+    # the crossing came to 0.54 m centre to centre (HIL floor 3, person 8).
+    dog = (dog_x, 0.3, DOG_Z)
+    w = Walker(1, 0.6, 5.0, 12.0, 0.8, keep_right=True)
+    w.x = 8.0
+    path = [w.tick(DT, dog, lambda side: 1.4 - side * (w.y + w.o), dog_yaw=yaw)
+            for _ in range(round(40.0 / DT))]
+    assert w.u < 0, "it never turned round"
+    assert all(gap(p, crowd.party_point(dog, yaw, p[0], p[1])) >= MIN_GAP - 1e-6 for p in path)
+
+
 def test_fixed_lanes_unless_asked():
     w = Walker(1, 0.7, 16.0, 6.0, 1.0)
     assert w.y == 0.7
