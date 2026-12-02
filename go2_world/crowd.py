@@ -286,7 +286,9 @@ class Walker:
                 x, self.v = self.x, 0.0
         if dog is not None and DOG_FLOOR_Z[0] <= dog[2] - self.z < DOG_FLOOR_Z[1]:
             touch = RADIUS + DOG_R + MIN_GAP
-            now = math.hypot(dog[0] - self.x, dog[1] - (self.y + self.o))
+            now = math.hypot(dog[0] - self.x, dog[1] - (y0 + o0))
+            if math.hypot(dog[0] - self.x, dog[1] - (self.y + self.o)) < min(touch, now):
+                self.y = y0                         # crossing over after turning round: not into it
             if math.hypot(dog[0] - x, dog[1] - (self.y + self.o)) < min(touch, now):
                 x, self.v = self.x, 0.0             # a step along would close on it: stand
             if math.hypot(dog[0] - x, dog[1] - (self.y + o)) < min(touch, now):
