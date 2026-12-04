@@ -372,3 +372,31 @@ def test_never_steps_aside_into_a_wall():
     wall = box_wall([])
     path = [w.tick(DT, dog, lambda side: 3.0, wall=wall) for _ in range(1200)]   # room says plenty
     assert all(p[1] <= 1.4 - crowd.RADIUS + 1e-6 for p in path)
+
+
+def test_people_line_says_where_everybody_is_and_who_is_held():
+    # world.log had no people in it: where person 8 stood in HIL S r1 was never known.
+    m = mujoco.MjModel.from_xml_string(WALLED.format(people=crowd.people_xml()))
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    movers = Movers(m, d, threading.Lock(), 1,
+                    standers=[crowd.Stander(3.0, 0.8), crowd.SlowWalker(6.0, 0.5)])
+    w = movers.walkers[0]                                         # floor 1
+    w.x, w.y, w.o, w.v, w.want, w.waited = 4.0, 0.0, 0.0, 0.0, 0.9, 0.0
+    line = movers.people_line()
+    assert line.startswith("people: t=") and "dog f1 (5.00, 0.00)" in line
+    assert "| 0 f1 (4.00, 0.00) d1.00 v0.00 want0.90 waited0.0" in line   # held, not waiting
+    k = len(movers.walkers)
+    assert f"| {k} f1 (3.00, 0.80) d2.15 |" in line + " |"         # the stander: no v
+    assert f"| {k + 1} " not in line                               # the slow walker, parked
+    other = next(j for j, v in enumerate(movers.walkers) if v.z > 0)
+    assert f"| {other} f2 (" in line and f"| {other} f2 (" + "d" not in line
+    assert not line.startswith("world: t=")                        # run_hil.sh's summary skips it
+
+
+def test_a_walker_remembers_what_it_wanted():
+    w = Walker(1, 0.7, 6.0, 16.0, 1.0)
+    w.tick(DT, (w.x + 1.0 * w.u, w.y, DOG_Z), lambda side: 0.0, sim_dt=DT)   # dog ahead, no room aside
+    assert w.want == 0.0
+    w.tick(DT, None, sim_dt=DT)
+    assert w.want == 1.0
