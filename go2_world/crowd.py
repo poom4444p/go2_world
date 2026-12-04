@@ -135,6 +135,9 @@ GIVE_UP_S = 3.0              # s stopped for the dog before turning back: a pers
                              # who cannot get past goes another way soon, rather than
                              # stand there while the dog stands for them (8 s was a
                              # stand-off, the dog asking "Excuse me" at them, HIL 11-17)
+PEOPLE_LOG_S = 1.0           # simulated s between `people:` lines in world.log: where
+                             # everybody was, to set against the brain's tracks (HIL S
+                             # r1 contact: where person 8 stood was never known)
 
 
 # Walls and crates. People only ever looked sideways, at the dog: they walked
@@ -184,6 +187,8 @@ class Walker:
         self.v = speed               # m/s along the lane, now
         self.o = 0.0                 # m stepped aside from the lane, now
         self.waited = 0.0            # s stopped for the dog
+        self.want = speed            # m/s wanted along the lane, last tick: > 0 with v ~0 is
+                                     # held by a wall or a crate, not stopped for the dog
         self.round_side = None       # the side a crate ahead is being gone round on
         self.round_front = None      # ...and the x of its near face
 
@@ -294,6 +299,7 @@ class Walker:
             if math.hypot(dog[0] - x, dog[1] - (self.y + o)) < min(touch, now):
                 o = self.o                          # so would the step aside
         self.x, self.o = x, o
+        self.want = want_v
         if want_v == 0.0 and self.v < 0.05 and not stepping_round:
             self.waited += dt
             if self.waited > GIVE_UP_S:             # it is not moving: go back the other way
@@ -444,6 +450,28 @@ class Movers:
                           np.array([dx, dy, 0.0]), None, 1, -1, self._wgeom)
         return math.inf if d < 0 else d
 
+    def people_line(self):
+        """One `people:` line for world.log: the dog and everybody in the
+        scene (parked ones left out), go2_world's frame (brain map = this +
+        (21.0, 9.5) on floor 1). Each person: index (as score's CONTACT
+        lines), floor, (x, y), distance to the dog on its floor, and for a
+        walker v (m/s now), want (m/s wanted) and waited (s, see GIVE_UP_S)."""
+        dog = self.dog()
+        dog_f = int(math.floor(dog[2] / FLOOR_HEIGHT)) + 1
+        parts = [f"people: t={float(self.data.time):6.1f}s  dog f{dog_f} ({dog[0]:.2f}, {dog[1]:.2f})"]
+        for k, w in enumerate(self.walkers + self.standers):
+            x, y, z = w.pos()
+            if z < PARKED[2] / 2:
+                continue
+            f = int(round(z / FLOOR_HEIGHT)) + 1
+            s = f"{k} f{f} ({x:.2f}, {y:.2f})"
+            if DOG_FLOOR_Z[0] <= dog[2] - z < DOG_FLOOR_Z[1]:
+                s += f" d{math.hypot(x - dog[0], y - dog[1]):.2f}"
+            if isinstance(w, Walker):
+                s += f" v{w.v:.2f} want{w.want:.2f} waited{w.waited:.1f}"
+            parts.append(s)
+        return " | ".join(parts)
+
     def oncoming(self, k, w, side):
         """Somebody walking against walker k, on its `side` (+1: +y) of it,
         within ONCOMING_M ahead of it."""
@@ -457,6 +485,7 @@ class Movers:
     def _run(self):
         last, sent = time.monotonic(), 0.0
         last_sim = None
+        logged = -math.inf
         while True:
             time.sleep(0.01)
             now = time.monotonic()
@@ -477,6 +506,9 @@ class Movers:
                 for j, s in enumerate(self.standers):
                     self.data.mocap_pos[self.mocap[len(self.walkers) + j]] = s.tick(
                         dt, dog, sim_dt=sim_dt)
+                if t_sim - logged >= PEOPLE_LOG_S:
+                    logged = t_sim
+                    print(self.people_line(), flush=True)
             if now - sent >= 0.05:
                 sent = now
                 try:
