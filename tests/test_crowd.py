@@ -400,3 +400,19 @@ def test_a_walker_remembers_what_it_wanted():
     assert w.want == 0.0
     w.tick(DT, None, sim_dt=DT)
     assert w.want == 1.0
+
+
+def test_held_short_of_the_dog_while_wanting_to_pass_still_gives_up():
+    # The room says it can step aside and pass, but the wall will not let it
+    # (HIL U EE r1: person 4 stood beside the still dog ~25 min, want PASS_V,
+    # waited 0): held by the dog all the same, it turns back after GIVE_UP_S.
+    dog = (10.0, 0.0, DOG_Z)
+    w = Walker(1, 0.0, 6.0, 16.0, 1.0)
+    side_blocked = lambda x, y, dx, dy: 0.0 if dx == 0.0 else 10.0
+    path = [w.tick(DT, dog, lambda side: 3.0, wall=side_blocked) for _ in range(round(8.0 / DT))]
+    stop = max(p[0] for p in path)
+    assert stop < dog[0] and w.want > 0.0             # held short, still wanting to pass
+    later = [w.tick(DT, dog, lambda side: 3.0, wall=side_blocked)
+             for _ in range(round((crowd.GIVE_UP_S + 3.0) / DT))]
+    assert min(p[0] for p in later) < stop - 0.5      # went back the way it came
+    assert all(gap(p, dog) >= MIN_GAP - 1e-6 for p in path + later)
