@@ -416,3 +416,20 @@ def test_held_short_of_the_dog_while_wanting_to_pass_still_gives_up():
              for _ in range(round((crowd.GIVE_UP_S + 3.0) / DT))]
     assert min(p[0] for p in later) < stop - 0.5      # went back the way it came
     assert all(gap(p, dog) >= MIN_GAP - 1e-6 for p in path + later)
+
+
+def test_held_by_the_dog_beside_a_crate_still_gives_up():
+    # HIL V biology r1 / chemistry r2: person 8 stood beside the floor-3 cartons,
+    # the dog in the gap, v 0 want 0 waited 0 for 70-90 s: going round the crate
+    # kept waited at 0 though the side step no longer moved them.
+    box = (10.0, 10.6, -0.55, 0.05)
+    dog = (10.1, 1.0, DOG_Z)
+    w = Walker(1, -0.6, 6.0, 16.0, 1.0)                # walking +x towards the crate and the dog
+    wall = box_wall([box])
+    path = [w.tick(DT, dog, lambda side: 3.0, wall=wall) for _ in range(round(6.0 / DT))]
+    stop = max(p[0] for p in path)
+    later = [w.tick(DT, dog, lambda side: 3.0, wall=wall)
+             for _ in range(round((crowd.GIVE_UP_S + 3.0) / DT))]
+    assert min(p[0] for p in later) < stop - 0.5      # went back the way it came
+    assert all(gap(p, dog) >= MIN_GAP - 1e-6 for p in path + later)
+    assert max(into_box(p, box) for p in path + later) <= 1e-6

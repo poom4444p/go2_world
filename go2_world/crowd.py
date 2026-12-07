@@ -299,12 +299,17 @@ class Walker:
                 x, self.v, held = self.x, 0.0, True   # a step along would close on it: stand
             if math.hypot(dog[0] - x, dog[1] - (self.y + o)) < min(touch, now):
                 o = self.o                          # so would the step aside
+        side = abs((self.y + o) - (y0 + o0))           # m stepped sideways this tick
         self.x, self.o = x, o
         self.want = want_v
         # Stopped for the dog: wanting to stop, or wanting to pass and held
         # short of it all the same (HIL U EE r1: want PASS_V with the step cut
         # every tick, waited stayed 0 and the person stood there ~25 min).
-        if (want_v == 0.0 or held) and self.v < 0.05 and not stepping_round:
+        # Going round a crate counts as moving only while the side step moves
+        # them: held beside the floor-3 cartons by the dog, it did not, and
+        # waited stayed 0 for 70-90 s in the only gap (HIL V biology r1, chem r2).
+        rounding = stepping_round and side > 0.01 * dt
+        if (want_v == 0.0 or held) and self.v < 0.05 and not rounding:
             self.waited += dt
             if self.waited > GIVE_UP_S:             # it is not moving: go back the other way
                 self.u, self.waited = -self.u, 0.0
