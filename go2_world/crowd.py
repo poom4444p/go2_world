@@ -245,6 +245,7 @@ class Walker:
         want_v, want_o = self.aim(dog, room, dog_v, oncoming)
         y0, o0 = self.y, self.o
         stepping_round = False
+        held = False                                # a step along cut short by the party
         if wall is not None:
             # A crate in their way, shoulder to shoulder: round it, stepping
             # over on one side (the roomier, then kept) until clear of it, at
@@ -295,12 +296,15 @@ class Walker:
             if math.hypot(dog[0] - self.x, dog[1] - (self.y + self.o)) < min(touch, now):
                 self.y = y0                         # crossing over after turning round: not into it
             if math.hypot(dog[0] - x, dog[1] - (self.y + self.o)) < min(touch, now):
-                x, self.v = self.x, 0.0             # a step along would close on it: stand
+                x, self.v, held = self.x, 0.0, True   # a step along would close on it: stand
             if math.hypot(dog[0] - x, dog[1] - (self.y + o)) < min(touch, now):
                 o = self.o                          # so would the step aside
         self.x, self.o = x, o
         self.want = want_v
-        if want_v == 0.0 and self.v < 0.05 and not stepping_round:
+        # Stopped for the dog: wanting to stop, or wanting to pass and held
+        # short of it all the same (HIL U EE r1: want PASS_V with the step cut
+        # every tick, waited stayed 0 and the person stood there ~25 min).
+        if (want_v == 0.0 or held) and self.v < 0.05 and not stepping_round:
             self.waited += dt
             if self.waited > GIVE_UP_S:             # it is not moving: go back the other way
                 self.u, self.waited = -self.u, 0.0
