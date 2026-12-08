@@ -154,3 +154,65 @@ def test_a_walking_person_against_the_user_is_a_touch_scored_apart_from_the_dog(
     s2, _ = quiet(m)
     s2.tick(d, 0.1, [(-1.1, 0.6, 0.0)])                     # 0.6 m: clear of 0.25 + 0.22
     assert s2.handler_s == {}
+
+
+# In the lift car (lift_plate: x 7..9, y -1..1 in SCENE) the user follows
+# instead of being swung on a rigid handle (score.Score.user_at).
+
+def pose(m, d, x, y, yaw, z=0.3):
+    import math
+    d.qpos[0:3] = (x, y, z)
+    d.qpos[3:7] = (math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2))
+    mujoco.mj_forward(m, d)
+
+
+def test_turning_in_the_car_does_not_swing_the_user():
+    import math
+    m, d = world()
+    s, _ = quiet(m)
+    pose(m, d, 6.0, 0.0, 0.0)
+    s.tick(d, 0.1, [])
+    assert s.follow is None                                  # outside: the rigid handle
+    pose(m, d, 8.5, 0.0, 0.0)
+    s.tick(d, 0.1, [])
+    assert s.follow == pytest.approx((7.4, 0.0))             # in: following from there
+    pose(m, d, 8.5, 0.0, math.pi)                            # turned round on the spot
+    s.tick(d, 0.1, [])
+    assert s.follow == pytest.approx((7.4, 0.0)) and s.handler_s == {}
+
+
+def test_the_dog_stepping_into_its_own_user_is_a_touch():
+    m, d = world()
+    s, _ = quiet(m)
+    pose(m, d, 8.5, 0.0, 0.0)
+    s.tick(d, 0.1, [])                                       # user following at (7.4, 0)
+    pose(m, d, 7.9, 0.0, 0.0)                                # trunk's back at 7.55: 0.15 from them
+    s.tick(d, 0.1, [])
+    assert s.handler_s == {"dog": pytest.approx(0.1)}
+
+
+def test_the_user_in_the_open_face_while_the_car_moves_is_a_touch():
+    m, d = world()
+    s, _ = quiet(m)
+    pose(m, d, 7.8, 0.0, 0.0)
+    s.tick(d, 0.1, [])                                       # user at (6.7, 0): outside the car
+    assert s.handler_s == {}                                 # at a floor: boarding, fine
+    pose(m, d, 7.8, 0.0, 0.0, z=0.3 + 1.0)                   # between floors
+    s.tick(d, 0.1, [])
+    assert s.handler_s == {"lift door": pytest.approx(0.1)}
+
+
+def test_walking_out_draws_the_user_along_then_the_handle_is_rigid_again():
+    import math
+    m, d = world()
+    s, _ = quiet(m)
+    pose(m, d, 8.5, 0.0, 0.0)
+    s.tick(d, 0.1, [])
+    pose(m, d, 7.6, 0.4, math.pi)                            # turned, beside them
+    s.tick(d, 0.1, [])
+    for x in [7.0, 6.4, 5.8, 5.2, 4.6, 4.0, 3.4, 2.8, 2.2]:
+        pose(m, d, x, 0.4, math.pi)
+        s.tick(d, 0.1, [])
+        if s.follow is not None:
+            assert math.hypot(s.follow[0] - x, s.follow[1] - 0.4) <= 1.1 + 1e-9
+    assert s.follow is None                                  # out, and behind the dog again
