@@ -290,7 +290,7 @@ def test_movers_put_slow_walkers_with_the_standers():
 
 def test_walkers_walk_on_simulated_time_when_given():
     # The physics runs ~0.83x real time and the dog walks on it: on the wall
-    # clock people were ~20 % quick against it (HANDOFF 11-10, item 3).
+    # clock people were ~20 % quick against it.
     wall, sim = Walker(1, 0.7, 6.0, 16.0, 1.0), Walker(1, 0.7, 6.0, 16.0, 1.0)
     for _ in range(300):                               # 3 s of wall clock, 2.49 s simulated
         wall.tick(DT)
